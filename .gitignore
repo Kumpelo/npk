@@ -1,0 +1,6 @@
+/npk
+/test_runner
+*.o
+core
+core.*
+/build/
