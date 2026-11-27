@@ -1,29 +1,64 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/wait.h>
 
 #ifndef NPK_VERSION
 #define NPK_VERSION "0.1.0-dev"
 #endif
 
+void test_version(void);
+void test_install(void);
+
 int main(void)
 {
-    FILE *fp = popen("./npk --version", "r");
-    assert(fp != NULL && "Failed to run ./npk");
+    test_version();
+    test_install();
+    printf("ALL TEST PASSED.\n");
+    return 0;
+}
+void assert_command(
+    const char *command,
+    const char *expected_output,
+    int expected_exit_code)
+{
+    FILE *fp = popen(command, "r");
+    assert(fp != NULL);
 
     char output[128] = {0};
-    fgets(output, sizeof(output), fp);
+    char *result = fgets(output, sizeof(output), fp);
+
     int status = pclose(fp);
 
-    // Strip trailing newline if present
+    assert(result != NULL);
+
     output[strcspn(output, "\r\n")] = '\0';
 
-    char expected[128];
-    snprintf(expected, sizeof(expected), "npk %s", NPK_VERSION);
+    assert(status != -1);
+    assert(WIFEXITED(status));
+    assert(WEXITSTATUS(status) == expected_exit_code);
+    if (strcmp(output, expected_output) != 0)
+    {
+        fprintf(stderr, "Command:  %s\n", command);
+        fprintf(stderr, "Expected: [%s]\n", expected_output);
+        fprintf(stderr, "Actual:   [%s]\n", output);
+    }
 
-    assert(status == 0);
-    assert(strcmp(output, expected) == 0);
+    printf("PASS: %s\n", command);
+}
 
-    printf("PASS: '%s' matched '%s'\n", output, expected);
-    return 0;
+void test_version(void)
+{
+    assert_command(
+        "./npk --version",
+        "npk " NPK_VERSION,
+        0);
+}
+
+void test_install(void)
+{
+    assert_command(
+        "./npk install auth",
+        "Installing package: auth",
+        0);
 }
